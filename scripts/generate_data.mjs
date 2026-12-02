@@ -55,6 +55,7 @@ const lodges = [
   { name: 'Enkare Bend Lodge', x: 2.5, y: 2, baseRate: 480, floor: 400, ceiling: 560 },
   { name: 'Osero Tented Camp', x: -2, y: -2.5, baseRate: 320, floor: 280, ceiling: 450 },
   { name: 'Ilkeek Plains Lodge', x: 3, y: -2.5, baseRate: 540, floor: 450, ceiling: 750 },
+  { name: 'Twiga Hill Camp', x: -3, y: 4, baseRate: 510, floor: 430, ceiling: 680 },
 ].map(({ x, y, ...lodge }) => ({ ...lodge, ...toLatLon(x, y) }));
 
 // rate = mean number of detection events per day.

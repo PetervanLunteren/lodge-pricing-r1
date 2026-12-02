@@ -20,7 +20,8 @@
     {"name":"Olkeri Ridge Camp","baseRate":650,"floor":550,"ceiling":900,"latitude":-1.27752,"longitude":35.17301},
     {"name":"Enkare Bend Lodge","baseRate":480,"floor":400,"ceiling":560,"latitude":-1.28201,"longitude":35.22249},
     {"name":"Osero Tented Camp","baseRate":320,"floor":280,"ceiling":450,"latitude":-1.32248,"longitude":35.18201},
-    {"name":"Ilkeek Plains Lodge","baseRate":540,"floor":450,"ceiling":750,"latitude":-1.32248,"longitude":35.22699}
+    {"name":"Ilkeek Plains Lodge","baseRate":540,"floor":450,"ceiling":750,"latitude":-1.32248,"longitude":35.22699},
+    {"name":"Twiga Hill Camp","baseRate":510,"floor":430,"ceiling":680,"latitude":-1.26403,"longitude":35.17301}
   ],
   "deployments": [
     {"deploymentID":"CT01","locationName":"Olkeri CT01","latitude":-1.27122,"longitude":35.16852},
