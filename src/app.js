@@ -20,6 +20,7 @@ const COLLAR_COLOURS = {
 };
 
 const usd = (amount) => `$${amount.toLocaleString('en-US')}`;
+const daysText = (days) => (days === 1 ? '1 day' : `${days} days`);
 const localTime = (time) =>
   new Date(time).toLocaleString('en-GB', {
     timeZone: 'Africa/Nairobi',
@@ -46,20 +47,21 @@ function drawTable(rows) {
     .join('');
 }
 
-function trapPopup(deployment, observations, commonName, now) {
+function trapPopup(deployment, observations, commonName, now, windowDays) {
   const counts = new Map();
   for (const obs of observations) {
     if (obs.deploymentID !== deployment.deploymentID) continue;
-    if (!inWindow(obs.eventStart, now, DETECTION_WINDOW_DAYS)) continue;
+    if (!inWindow(obs.eventStart, now, windowDays)) continue;
     counts.set(obs.scientificName, (counts.get(obs.scientificName) ?? 0) + obs.count);
   }
   const items = [...counts]
     .sort((a, b) => b[1] - a[1])
     .map(([species, count]) => `<li>${escapeHtml(commonName(species))}: ${count}</li>`)
     .join('');
+  const period = windowDays === 1 ? 'last day' : `last ${windowDays} days`;
   const body = items
-    ? `Animals in the last ${DETECTION_WINDOW_DAYS} days:<ul class="popup-list">${items}</ul>`
-    : `No detections in the last ${DETECTION_WINDOW_DAYS} days.`;
+    ? `Animals in the ${period}:<ul class="popup-list">${items}</ul>`
+    : `No detections in the ${period}.`;
   return `<b>Camera trap ${escapeHtml(deployment.deploymentID)}</b><br>${body}`;
 }
 
@@ -73,7 +75,36 @@ function lastFixes(fixes) {
   return [...last.values()];
 }
 
-function drawMap(data, rows, commonName, now) {
+function lodgeMarkers({ lodge, score, price }) {
+  const position = [lodge.latitude, lodge.longitude];
+  return [
+    L.circle(position, {
+      radius: DETECTION_RADIUS_KM * 1000,
+      color: '#fff',
+      weight: 1,
+      dashArray: '4',
+      fill: false,
+      interactive: false,
+    }),
+    L.marker(position, {
+      icon: L.divIcon({
+        className: '',
+        iconSize: [0, 0],
+        html: `<div class="lodge-label">${escapeHtml(lodge.name)}<b>${usd(price)}</b></div>`,
+      }),
+    }).bindPopup(
+      `<b>${escapeHtml(lodge.name)}</b><br>
+       Base rate: ${usd(lodge.baseRate)}<br>
+       Wildlife score: ${score.toFixed(1)}<br>
+       Today's price: ${usd(price)}<br>
+       Floor ${usd(lodge.floor)}, ceiling ${usd(lodge.ceiling)}`,
+    ),
+  ];
+}
+
+// Draws everything that does not depend on the look-back window. Returns the
+// parts that do, so that they can be updated when the slider moves.
+function createMap(data, commonName) {
   const satellite = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     { maxZoom: 17, attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics' },
@@ -83,17 +114,17 @@ function drawMap(data, rows, commonName, now) {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   });
 
-  const traps = L.layerGroup(
-    data.deployments.map((d) =>
-      L.circleMarker([d.latitude, d.longitude], {
-        radius: 5,
-        color: '#333',
-        weight: 1,
-        fillColor: '#fff',
-        fillOpacity: 1,
-      }).bindPopup(trapPopup(d, data.observations, commonName, now)),
-    ),
-  );
+  const trapMarkers = data.deployments.map((deployment) => ({
+    deployment,
+    marker: L.circleMarker([deployment.latitude, deployment.longitude], {
+      radius: 5,
+      color: '#333',
+      weight: 1,
+      fillColor: '#fff',
+      fillOpacity: 1,
+    }).bindPopup(''),
+  }));
+  const traps = L.layerGroup(trapMarkers.map((t) => t.marker));
 
   const animals = L.layerGroup(
     lastFixes(data.fixes).map((fix) => {
@@ -111,34 +142,7 @@ function drawMap(data, rows, commonName, now) {
     }),
   );
 
-  const lodges = L.layerGroup(
-    rows.flatMap(({ lodge, score, price }) => {
-      const position = [lodge.latitude, lodge.longitude];
-      return [
-        L.circle(position, {
-          radius: DETECTION_RADIUS_KM * 1000,
-          color: '#fff',
-          weight: 1,
-          dashArray: '4',
-          fill: false,
-          interactive: false,
-        }),
-        L.marker(position, {
-          icon: L.divIcon({
-            className: '',
-            iconSize: [0, 0],
-            html: `<div class="lodge-label">${escapeHtml(lodge.name)}<b>${usd(price)}</b></div>`,
-          }),
-        }).bindPopup(
-          `<b>${escapeHtml(lodge.name)}</b><br>
-           Base rate: ${usd(lodge.baseRate)}<br>
-           Wildlife score: ${score.toFixed(1)}<br>
-           Today's price: ${usd(price)}<br>
-           Floor ${usd(lodge.floor)}, ceiling ${usd(lodge.ceiling)}`,
-        ),
-      ];
-    }),
-  );
+  const lodges = L.layerGroup();
 
   const map = L.map('map', { layers: [satellite, traps, animals, lodges] });
   L.control
@@ -153,6 +157,7 @@ function drawMap(data, rows, commonName, now) {
     [...data.deployments, ...data.lodges].map((p) => [p.latitude, p.longitude]),
     { padding: [30, 30] },
   );
+  return { lodges, trapMarkers };
 }
 
 async function main() {
@@ -168,16 +173,36 @@ async function main() {
   const names = new Map(data.taxonomic.map((t) => [t.scientificName, t.vernacularName]));
   const commonName = (scientificName) => names.get(scientificName) ?? scientificName;
 
-  const rows = priceLodges(data, now);
-  drawTable(rows);
-  drawMap(data, rows, commonName, now);
+  const { lodges, trapMarkers } = createMap(data, commonName);
+  const slider = document.getElementById('window-days');
+  const sliderValue = document.getElementById('window-days-value');
+
+  // Everything that depends on the look-back window is drawn here.
+  function render() {
+    const windowDays = Number(slider.value);
+    const rows = priceLodges(data, now, windowDays);
+
+    sliderValue.textContent = daysText(windowDays);
+    drawTable(rows);
+    lodges.clearLayers();
+    for (const marker of rows.flatMap(lodgeMarkers)) lodges.addLayer(marker);
+    for (const { deployment, marker } of trapMarkers) {
+      marker.setPopupContent(trapPopup(deployment, data.observations, commonName, now, windowDays));
+    }
+    document.getElementById('formula').textContent =
+      `price = clamp(base × (1 + ${MAX_UPLIFT} × tanh(S / ${S0})), floor, ceiling). ` +
+      `S is the sum of species weight × animals detected by camera traps within ` +
+      `${DETECTION_RADIUS_KM} km in the last ${daysText(windowDays)}, plus ${COLLAR_BONUS} ` +
+      `for each collared animal within ${COLLAR_RADIUS_KM} km in the last 24 hours. ` +
+      `S is a sum, so a longer window gives higher prices.`;
+  }
+
+  slider.value = DETECTION_WINDOW_DAYS;
+  slider.disabled = false;
+  slider.addEventListener('input', render);
+  render();
 
   document.getElementById('status').textContent = `Data as of ${localTime(now)} (East Africa Time).`;
-  document.getElementById('formula').textContent =
-    `price = clamp(base × (1 + ${MAX_UPLIFT} × tanh(S / ${S0})), floor, ceiling). ` +
-    `S is the sum of species weight × animals detected by camera traps within ` +
-    `${DETECTION_RADIUS_KM} km in the last ${DETECTION_WINDOW_DAYS} days, plus ${COLLAR_BONUS} ` +
-    `for each collared animal within ${COLLAR_RADIUS_KM} km in the last 24 hours.`;
 }
 
 main().catch((error) => {

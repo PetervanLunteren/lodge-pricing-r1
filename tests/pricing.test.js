@@ -80,6 +80,23 @@ test('score: only detections of the last 7 days count', () => {
   assert.equal(score({ observations: [obs('near', 'Panthera leo', 1, -1)] }), 0);
 });
 
+test('score: the look-back window can be set', () => {
+  const lion = SPECIES_WEIGHTS['Panthera leo'];
+  const data = {
+    deployments: [trapAt('near', 1)],
+    observations: [obs('near', 'Panthera leo', 1, 12), obs('near', 'Panthera leo', 1, 20 * 24)],
+    fixes: [],
+  };
+  assert.equal(wildlifeScore(LODGE, data, NOW, 1), lion);
+  assert.equal(wildlifeScore(LODGE, data, NOW, 7), lion);
+  assert.equal(wildlifeScore(LODGE, data, NOW, 30), 2 * lion);
+  assert.equal(priceLodges({ ...data, lodges: [LODGE] }, NOW, 30)[0].score, 2 * lion);
+});
+
+test('score: the look-back window does not change the collar window', () => {
+  assert.equal(wildlifeScore(LODGE, { deployments: [], observations: [], fixes: [fix('LI01', 0.5, 25)] }, NOW, 30), 0);
+});
+
 test('rhino: detections never change the score or the price', () => {
   const others = [obs('near', 'Loxodonta africana', 4), obs('near', 'Equus quagga', 6)];
   const withRhino = [...others, obs('near', 'Diceros bicornis', 3), obs('near', 'Diceros bicornis', 1, 30)];

@@ -8,6 +8,10 @@ body {
 h1 { margin: 0; font-size: 1.4rem; }
 header p { margin: 0.25rem 0 1rem; }
 
+.window { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.window input { flex: 1; max-width: 320px; }
+.window output { min-width: 4.5em; font-weight: 600; }
+
 #map { height: 60vh; min-height: 360px; border-radius: 6px; }
 
 .lodge-label {

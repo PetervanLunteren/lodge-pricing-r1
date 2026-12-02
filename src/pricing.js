@@ -70,7 +70,14 @@ export function inWindow(time, now, days) {
   return age >= 0 && age < days * DAY_MS;
 }
 
-export function wildlifeScore(lodge, { deployments, observations, fixes }, now) {
+// windowDays is the look-back window for camera trap detections. The collar
+// window is fixed.
+export function wildlifeScore(
+  lodge,
+  { deployments, observations, fixes },
+  now,
+  windowDays = DETECTION_WINDOW_DAYS,
+) {
   const lodgePos = [lodge.latitude, lodge.longitude];
 
   const nearbyTraps = new Set(
@@ -81,7 +88,7 @@ export function wildlifeScore(lodge, { deployments, observations, fixes }, now) 
   let score = 0;
   for (const obs of observations) {
     if (!nearbyTraps.has(obs.deploymentID)) continue;
-    if (!inWindow(obs.eventStart, now, DETECTION_WINDOW_DAYS)) continue;
+    if (!inWindow(obs.eventStart, now, windowDays)) continue;
     score += speciesWeight(obs.scientificName) * obs.count;
   }
 
@@ -103,9 +110,9 @@ export function nightlyPrice(lodge, score) {
 }
 
 // One row per lodge. The map and the table both read from this.
-export function priceLodges(data, now) {
+export function priceLodges(data, now, windowDays = DETECTION_WINDOW_DAYS) {
   return data.lodges.map((lodge) => {
-    const score = wildlifeScore(lodge, data, now);
+    const score = wildlifeScore(lodge, data, now, windowDays);
     return { lodge, score, price: nightlyPrice(lodge, score) };
   });
 }

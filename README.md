@@ -25,6 +25,10 @@ camera traps within 2 km in the last 7 days, plus a bonus for each collared
 animal within 1 km in the last 24 hours. Rare species weigh more. The logic and
 all constants are in `src/pricing.js`.
 
+The slider above the map sets the look-back window for camera trap detections,
+from 1 to 30 days, and the prices follow. `S` is a sum, so a longer window
+gives higher prices.
+
 ```
 npm test
 ```
