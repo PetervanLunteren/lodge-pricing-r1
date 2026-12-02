@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lodge pricing demo</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Olkeri Conservancy lodge prices</h1>
+    <p>A lodge costs more when there is more wildlife near it. Demo with synthetic data.
+       <span id="status">Loading data.</span></p>
+  </header>
+
+  <div id="map"></div>
+  <ul class="legend">
+    <li><span class="swatch lodge"></span>Lodge with tonight's price and 2 km radius</li>
+    <li><span class="swatch trap"></span>Camera trap</li>
+    <li><span class="swatch" style="background: #29b6f6"></span>Collared elephant</li>
+    <li><span class="swatch" style="background: #ffb300"></span>Collared lion</li>
+    <li><span class="swatch" style="background: #ec407a"></span>Collared cheetah</li>
+  </ul>
+
+  <table>
+    <thead>
+      <tr><th>Lodge</th><th>Base rate</th><th>Wildlife score</th><th>Today's price</th></tr>
+    </thead>
+    <tbody id="lodge-rows"></tbody>
+  </table>
+
+  <p class="note" id="formula"></p>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
